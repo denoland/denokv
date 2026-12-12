@@ -74,7 +74,7 @@
     "typescript": "^5.2.2"
   },
   "resolutions": {
-    "node-gyp": "^11"
+    "node-gyp": "^13"
   },
   "lint-staged": {
     "*.@(js|ts|tsx)": [

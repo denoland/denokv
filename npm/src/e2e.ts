@@ -293,6 +293,16 @@ export async function endToEnd(
     await assertList({ prefix: ["a"], end: ["a", "b"] }, {}, { a_a: "a_a" });
     await assertList({ prefix: ["a"], end: ["a", "1"] }, {}, {});
     await assertList({ prefix: ["b"] }, {}, {});
+    // the prefix key itself is not listed (reverse first: on failure the others loop forever)
+    await assertList({ prefix: ["a"] }, { reverse: true }, {
+      a_b: "a_b",
+      a_a: "a_a",
+    });
+    await assertList({ prefix: ["a"] }, { limit: 1 }, { a_a: "a_a" });
+    await assertList({ prefix: ["a"] }, { batchSize: 1 }, {
+      a_a: "a_a",
+      a_b: "a_b",
+    });
     await kv.set(["b"], "b");
     await assertList({ start: ["a", "a"], end: ["c"] }, {}, {
       a_a: "a_a",

@@ -159,7 +159,9 @@ class InMemoryKv extends BaseKv {
       let start: Uint8Array | undefined;
       let end: Uint8Array | undefined;
       if ("prefix" in selector) {
-        start = "start" in selector ? packKey(selector.start) : prefixBytes;
+        start = "start" in selector
+          ? packKey(selector.start)
+          : new Uint8Array([...prefixBytes!, 0x00]); // just after the prefix key itself
         end = "end" in selector
           ? packKey(selector.end)
           : new Uint8Array([...prefixBytes!, 0xff]);
@@ -183,9 +185,8 @@ class InMemoryKv extends BaseKv {
       let entries = 0;
       for (const [keyBytes, value, versionstamp] of rows) {
         if (
-          entries++ === 0 &&
-          (lastYieldedKeyBytes && equalBytes(lastYieldedKeyBytes, keyBytes) ||
-            prefixBytes && equalBytes(prefixBytes, keyBytes))
+          entries++ === 0 && lastYieldedKeyBytes &&
+          equalBytes(lastYieldedKeyBytes, keyBytes)
         ) continue;
         const key = unpackKey(keyBytes);
         lastYieldedKeyBytes = keyBytes;

@@ -156,7 +156,9 @@ export abstract class ProtoBasedKv extends BaseKv {
       let start: Uint8Array | undefined;
       let end: Uint8Array | undefined;
       if ("prefix" in selector) {
-        start = "start" in selector ? packKey(selector.start) : prefixBytes;
+        start = "start" in selector
+          ? packKey(selector.start)
+          : new Uint8Array([...prefixBytes!, 0x00]); // just after the prefix key itself
         end = "end" in selector
           ? packKey(selector.end)
           : new Uint8Array([...prefixBytes!, 0xff]);
@@ -181,10 +183,8 @@ export abstract class ProtoBasedKv extends BaseKv {
       for (const range of res.ranges) {
         for (const entry of range.values) {
           if (
-            entries++ === 0 &&
-            (lastYieldedKeyBytes &&
-                equalBytes(lastYieldedKeyBytes, entry.key) ||
-              prefixBytes && equalBytes(prefixBytes, entry.key))
+            entries++ === 0 && lastYieldedKeyBytes &&
+            equalBytes(lastYieldedKeyBytes, entry.key)
           ) continue;
           const key = unpackKey(entry.key);
           const value = readValue(entry.value, entry.encoding, decodeV8) as T;

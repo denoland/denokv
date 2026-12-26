@@ -545,7 +545,8 @@ export class QueueWorker {
     if (this.queueHandler) {
       this.workerTimeout = setTimeout(
         () => this.workerFn(this.queueHandler),
-        delay,
+        // waking early is fine: the worker reschedules when nothing is due
+        Math.min(delay, MAX_TIMEOUT_DELAY),
       );
     }
   }

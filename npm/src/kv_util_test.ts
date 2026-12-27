@@ -3,7 +3,7 @@
 import { assertEquals } from "https://deno.land/std@0.208.0/assert/assert_equals.ts";
 import { assertThrows } from "https://deno.land/std@0.208.0/assert/assert_throws.ts";
 import { FakeTime } from "https://deno.land/std@0.208.0/testing/time.ts";
-import { checkListSelector, Expirer } from "./kv_util.ts";
+import { checkListSelector, Expirer, QueueWorker } from "./kv_util.ts";
 
 Deno.test({
   name: "checkListSelector ignores selector keys with undefined values",
@@ -129,6 +129,46 @@ Deno.test({
       time.tick(1);
       assertEquals(calls, 1);
       expirer.finalize();
+    } finally {
+      time.restore();
+    }
+  },
+});
+
+Deno.test({
+  name: "QueueWorker does not run early when work is more than 2^31-1 ms away",
+  fn: async () => {
+    let calls = 0;
+    const worker = new QueueWorker(() => {
+      calls++;
+      worker.rescheduleWorker(THIRTY_DAYS);
+    });
+    const listening = worker.listen(() => {});
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    worker.finalize();
+    await listening;
+    assertEquals(calls, 1);
+  },
+});
+
+Deno.test({
+  name: "in-memory queue delivers a message once a far-away delay is reached",
+  fn: async () => {
+    const { openKv } = await import("./npm.ts");
+    const time = new FakeTime();
+    try {
+      const kv = await openKv(undefined, { implementation: "in-memory" });
+      const received: unknown[] = [];
+      const listening = kv.listenQueue((value) => {
+        received.push(value);
+      });
+      await kv.enqueue("later", { delay: THIRTY_DAYS });
+      await time.tickAsync(THIRTY_DAYS - 1);
+      assertEquals(received, []);
+      await time.tickAsync(1);
+      assertEquals(received, ["later"]);
+      kv.close();
+      await listening;
     } finally {
       time.restore();
     }
